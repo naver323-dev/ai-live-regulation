@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A-LRS · AI 라이브 규정체계 시연 프로토타입</title>
+  <meta name="description" content="상위 법령 변경을 실시간 감지해 하위 훈령·규정·예규를 현행화하는 AI 라이브 규정체계 시연 프로토타입 (대한민국 공개 법령 기반)" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+
+    <!-- Header -->
+    <header class="card header-card">
+      <div class="header-top">
+        <div class="header-title-wrap">
+          <div class="badge-row">
+            <span class="badge badge-primary">A-LRS · PoC v1.0</span>
+            <span class="badge badge-neutral">1번 라인 · 병영·복무 관리</span>
+            <span class="badge badge-neutral">대한민국 공개 법령 기반</span>
+          </div>
+          <h1 class="app-title">AI 라이브 규정체계 시연 콘솔</h1>
+          <p class="app-subtitle">
+            상위 법령(군인의 지위 및 복무에 관한 기본법·시행령)의 개정을 감지해 하위 국방부 훈령과 모의 공군·비행단 예규까지
+            <strong>영향도 추적 → 위험도 차등 심의 → 실시간 현장 경고</strong>로 연결합니다.
+          </p>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-theme-toggle" type="button" class="btn btn-subtle" onclick="toggleTheme()" aria-label="테마 전환">
+            <svg id="icon-theme" class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+            <span id="label-theme">다크 모드</span>
+          </button>
+          <button id="btn-security-pill" type="button" class="btn btn-subtle" onclick="switchTab('audit')">
+            <svg class="icon-sm text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+            <span>폐쇄망 단방향 · 유출 0B</span>
+          </button>
+          <button id="btn-reset-demo" type="button" class="btn btn-secondary" onclick="resetAllScenarios()">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+            </svg>
+            <span>시연 초기화</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">감지된 상위 법령</div>
+          <div id="kpi-upstream" class="kpi-value truncate">시행령 제12조 ① 5호</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">하위 규정 현행화 진척</div>
+          <div class="kpi-value-row">
+            <span id="kpi-progress" class="kpi-value tabular">0 / 3 완료</span>
+            <span id="kpi-pending-badge" class="badge badge-warning">대기 3</span>
+          </div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">숨은 참조(미인용) 포착</div>
+          <div id="kpi-semantic" class="kpi-value tabular">1건 (의미 매칭)</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">예상 개정 리드타임</div>
+          <div id="kpi-leadtime" class="kpi-value tabular">기존 120일 → 14일 이내</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Scenario Selector -->
+    <section aria-label="시연 시나리오 선택" class="card section-card">
+      <div class="section-header-row">
+        <span class="section-eyebrow">STEP 1 · 상위 법령 개정 시나리오 선택</span>
+        <span class="muted-note">클릭 시 상위 법령 변경 감지 → 의존성 추적 즉시 재계산</span>
+      </div>
+      <div id="scenario-list" class="scenario-grid"></div>
+
+      <!-- Custom Simulator Inline Panel -->
+      <div id="custom-panel" class="custom-panel hidden animate-in">
+        <div class="custom-box">
+          <div class="custom-box-head">
+            <div>
+              <div class="custom-title">발표 현장 즉석 시뮬레이터 (Custom Trigger)</div>
+              <p class="muted-note">심사위원 질의에 맞춰 공개 법령 기준 수치를 직접 변경하고 연쇄 개정안 생성을 즉시 시연합니다.</p>
+            </div>
+            <span class="badge badge-neutral">실시간 동적 분석</span>
+          </div>
+          <div class="custom-controls">
+            <label class="field">
+              <span class="field-label">변경할 공개 법령 조문</span>
+              <select id="custom-preset" class="select-input" onchange="onCustomPresetChange()">
+                <option value="prenatal">시행령 제12조 ⑭ · 임신검진 동행휴가 (현행 10일)</option>
+                <option value="medical">시행령 제12조 ① 1호 · 본인 진료 청원휴가 (현행 30일)</option>
+                <option value="overnight">부대관리훈령 제57조 ② · 병 외박 허용시간 (현행 48시간)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">신규 개정 기준 값: <strong id="custom-val-label" class="text-primary">15일</strong></span>
+              <input id="custom-slider" class="range-input" type="range" min="11" max="25" value="15" oninput="onCustomSliderInput()" />
+            </label>
+            <button id="btn-run-custom" type="button" class="btn btn-primary btn-full" onclick="applyCustomSimulation()">
+              상위법 개정 발령 시뮬레이션 실행
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Navigation Tabs -->
+    <nav aria-label="화면 전환" class="tab-strip">
+      <button id="tab-workbench" type="button" data-active="true" class="tab-btn" onclick="switchTab('workbench')">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>
+          <path d="M10.5 7.5 7.5 16.5"/><path d="M13.5 7.5 16.5 16.5"/>
+        </svg>
+        <span>영향도 그래프 &amp; AI 개정 심의</span>
+        <span id="tab-badge-pending" class="pill-count tabular">3</span>
+      </button>
+
+      <button id="tab-viewer" type="button" data-active="false" class="tab-btn" onclick="switchTab('viewer')">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+        </svg>
+        <span>현장 장병용 라이브 규정 뷰어</span>
+        <span id="tab-badge-overlay" class="badge badge-warning">경고 배너</span>
+      </button>
+
+      <button id="tab-audit" type="button" data-active="false" class="tab-btn" onclick="switchTab('audit')">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>
+          <path d="M16 13H8"/><path d="M16 17H8"/>
+        </svg>
+        <span>감사 로그 · 롤백 &amp; 국방망 보안</span>
+        <span id="tab-badge-logs" class="pill-count tabular">1</span>
+      </button>
+    </nav>
+
+    <!-- VIEW 1: IMPACT GRAPH + AI REVISION WORKBENCH -->
+    <main id="view-workbench" class="view-stack">
+      <div id="upstream-banner" class="card section-card"></div>
+
+      <div class="workbench-grid">
+        <section class="card section-card graph-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">4계층 규정 의존성 지식그래프</h2>
+              <p class="muted-note">노드를 클릭해 AI 개정안과 신·구조문대비표를 검토하세요.</p>
+            </div>
+            <div class="edge-legend">
+              <span class="edge-legend-item">
+                <svg width="20" height="6" viewBox="0 0 20 6"><line x1="0" y1="3" x2="20" y2="3" stroke="currentColor" stroke-width="2"/></svg>
+                명시 인용
+              </span>
+              <span class="edge-legend-item">
+                <svg width="20" height="6" viewBox="0 0 20 6"><line x1="0" y1="3" x2="20" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/></svg>
+                AI 의미 탐지
+              </span>
+            </div>
+          </div>
+
+          <div id="graph-container" class="graph-canvas-wrap"></div>
+
+          <div class="legend-row">
+            <span class="badge badge-primary">상위법 개정 발령</span>
+            <span class="badge badge-warning">Tier 1/2 개정 대기</span>
+            <span class="badge badge-error">Tier 3 자동반영 차단</span>
+            <span class="badge badge-success">현행화 완료</span>
+          </div>
+        </section>
+
+        <section id="workbench-detail" class="card section-card detail-panel"></section>
+      </div>
+    </main>
+
+    <!-- VIEW 2: SOLDIER LIVE REGULATION VIEWER -->
+    <section id="view-viewer" class="view-stack hidden animate-in">
+      <div class="card section-card viewer-intro">
+        <div>
+          <h2 class="panel-title">현장 실무자·장병용 국방망 라이브 규정 뷰어 (모의 화면)</h2>
+          <p class="muted-note">
+            하위 예규가 아직 정식 개정되기 전이라도, 상위 법령 변경이 감지되면 조문 바로 위에 <strong>실시간 경고 오버레이 배너</strong>가 표출됩니다.
+          </p>
+        </div>
+        <button type="button" class="btn btn-secondary shrink-0" onclick="switchTab('workbench')">
+          ← 심의 워크벤치로 돌아가기
+        </button>
+      </div>
+
+      <div class="viewer-grid">
+        <aside class="card viewer-sidebar">
+          <div class="sidebar-label">병영·복무 계층 규정집 목록</div>
+          <div id="viewer-doc-list" class="doc-list"></div>
+        </aside>
+
+        <article id="viewer-doc-content" class="card section-card viewer-content"></article>
+      </div>
+    </section>
+
+    <!-- VIEW 3: AUDIT LOG & DEFENSE SECURITY ARCHITECTURE -->
+    <section id="view-audit" class="view-stack hidden animate-in">
+      <div class="card section-card">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">국방망(폐쇄망) 보안 아키텍처 &amp; 책임성 검증</h2>
+            <p class="muted-note">심사위원 핵심 질의("외부 AI 보안 유출", "AI 오개정 책임")에 대한 구조적 해결 설계</p>
+          </div>
+          <span class="badge badge-success">내부 규정 외부 반출 0 Bytes</span>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-step">
+            <div class="arch-step-num">1. 인터넷망 수집</div>
+            <div class="arch-step-title">국가법령정보 Open API / OPEN LAW MCP</div>
+            <p class="arch-step-desc">공개된 법률·시행령·국방부 훈령의 개정 Diff(XML/JSON)만 자동 수집</p>
+          </div>
+          <div class="arch-step">
+            <div class="arch-step-num">2. 단방향 망연계 반입</div>
+            <div class="arch-step-title">군 자료전송체계 연계</div>
+            <p class="arch-step-desc">외부→내부 단방향 정책으로 공개 법령 변경분만 정기 반입 (역방향 차단)</p>
+          </div>
+          <div class="arch-step">
+            <div class="arch-step-num">3. 국방망 폐쇄형 sLLM</div>
+            <div class="arch-step-title">온프레미스 영향도·초안 엔진</div>
+            <p class="arch-step-desc">공군규정·비행단 예규는 국방망 내부에서만 분석해 신·구조문대비표 기안</p>
+          </div>
+          <div class="arch-step">
+            <div class="arch-step-num">4. 직위 기반 승계·롤백</div>
+            <div class="arch-step-title">순환보직 공백 제로화</div>
+            <p class="arch-step-desc">개인 아닌 직위(보직)+부서장 이중 알림 및 모든 개정 이력 1-Click 복원</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-card">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">실시간 규정 변경 감사 로그 (Audit Trail &amp; Rollback)</h3>
+            <p class="muted-note">시연 중 승인·자동반영된 모든 내역이 기록되며, 언제든 이전 버전으로 즉시 복원할 수 있습니다.</p>
+          </div>
+          <span id="audit-count-label" class="muted-note tabular">총 1건 기록됨</span>
+        </div>
+        <div id="audit-log-list" class="audit-list"></div>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      <span>AI 라이브 규정체계 (A-LRS) · 1번 라인(병영·복무 관리) 공개 법령 기반 시연 프로토타입</span>
+      <span>출처: 법제처 국가법령정보센터 공개 법령 + 시연용 모의 하위 예규</span>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
